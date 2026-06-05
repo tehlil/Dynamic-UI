@@ -1,0 +1,2141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic UI Agent - Research Prototype Simulator</title>
+    <!-- Google Fonts: Outfit (modern geometric display) & Inter (UI text) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Modern Design System & CSS Variables */
+        :root {
+            --bg-base: #08090c;
+            --bg-surface: #111318;
+            --bg-panel: rgba(25, 28, 36, 0.6);
+            --border-color: rgba(255, 255, 255, 0.08);
+            --border-focus: rgba(99, 102, 241, 0.4);
+            
+            --color-primary: #6366f1;
+            --color-primary-glow: rgba(99, 102, 241, 0.15);
+            --color-secondary: #a855f7;
+            --color-success: #10b981;
+            --color-warning: #f59e0b;
+            --color-danger: #ef4444;
+            
+            --text-main: #f3f4f6;
+            --text-muted: #9ca3af;
+            --text-dark: #6b7280;
+            
+            --font-display: 'Outfit', sans-serif;
+            --font-body: 'Inter', sans-serif;
+            
+            --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            --transition-bounce: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Base Resets */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            font-family: var(--font-body);
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-image: 
+                radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.05) 0%, transparent 40%),
+                radial-gradient(circle at 80% 80%, rgba(168, 85, 247, 0.05) 0%, transparent 40%);
+        }
+
+        /* Layout Grid */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 24px;
+            background: rgba(17, 19, 24, 0.8);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border-color);
+            z-index: 10;
+        }
+
+        header .logo-container {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        header .logo-container i {
+            color: var(--color-primary);
+            filter: drop-shadow(0 0 8px var(--color-primary));
+        }
+
+        header h1 {
+            font-family: var(--font-display);
+            font-size: 20px;
+            font-weight: 600;
+            letter-spacing: -0.5px;
+            background: linear-gradient(135deg, #fff 30%, #a855f7 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        header .badge {
+            background: rgba(99, 102, 241, 0.15);
+            border: 1px solid rgba(99, 102, 241, 0.3);
+            color: #818cf8;
+            font-size: 11px;
+            padding: 4px 10px;
+            border-radius: 9999px;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        header .actions {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        header .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        header .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--color-success);
+            box-shadow: 0 0 8px var(--color-success);
+        }
+
+        header .status-dot.idle {
+            background-color: #818cf8;
+            box-shadow: 0 0 8px #818cf8;
+        }
+
+        header .status-dot.processing {
+            background-color: var(--color-warning);
+            box-shadow: 0 0 8px var(--color-warning);
+            animation: pulse-glow 1s infinite alternate;
+        }
+
+        .main-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Left Side: Agent Console */
+        .agent-console {
+            width: 420px;
+            border-right: 1px solid var(--border-color);
+            background-color: var(--bg-surface);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .console-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+            font-family: var(--font-display);
+            font-weight: 500;
+            font-size: 14px;
+            color: var(--text-muted);
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .chat-history {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            scroll-behavior: smooth;
+        }
+
+        /* Log / Response boxes */
+        .agent-log-container {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            padding: 12px;
+            font-family: monospace;
+            font-size: 12px;
+            color: #34d399;
+            overflow-y: auto;
+            max-height: 220px;
+            margin-top: 8px;
+            display: none;
+        }
+
+        .agent-log-line {
+            margin-bottom: 4px;
+            line-height: 1.4;
+            opacity: 0.9;
+        }
+        
+        .agent-log-line.system {
+            color: var(--text-dark);
+        }
+
+        .agent-log-line.success {
+            color: var(--color-success);
+        }
+
+        .agent-log-line.warning {
+            color: var(--color-warning);
+        }
+
+        .chat-bubble {
+            max-width: 85%;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .chat-bubble.user {
+            background-color: var(--color-primary);
+            color: white;
+            align-self: flex-end;
+            border-bottom-right-radius: 2px;
+        }
+
+        .chat-bubble.agent {
+            background-color: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border-color);
+            align-self: flex-start;
+            border-bottom-left-radius: 2px;
+        }
+
+        .chat-suggestions {
+            padding: 12px 20px;
+            background: rgba(0, 0, 0, 0.1);
+            border-top: 1px solid var(--border-color);
+        }
+
+        .chat-suggestions p {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+
+        .suggestion-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .suggestion-btn {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 8px 10px;
+            color: var(--text-main);
+            font-size: 12px;
+            text-align: left;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            font-family: var(--font-body);
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .suggestion-btn:hover {
+            background: rgba(99, 102, 241, 0.1);
+            border-color: rgba(99, 102, 241, 0.4);
+            transform: translateY(-1px);
+        }
+
+        .input-area {
+            padding: 16px 20px;
+            border-top: 1px solid var(--border-color);
+            background: var(--bg-surface);
+        }
+
+        .input-wrapper {
+            display: flex;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 4px 6px;
+            transition: var(--transition-smooth);
+        }
+
+        .input-wrapper:focus-within {
+            border-color: var(--color-primary);
+            box-shadow: 0 0 0 2px var(--color-primary-glow);
+        }
+
+        .input-wrapper input {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: var(--text-main);
+            font-size: 14px;
+            padding: 10px 12px;
+            font-family: var(--font-body);
+        }
+
+        .input-wrapper input::placeholder {
+            color: var(--text-dark);
+        }
+
+        .send-btn {
+            background: var(--color-primary);
+            border: none;
+            color: white;
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .send-btn:hover {
+            opacity: 0.9;
+            transform: scale(1.03);
+        }
+
+        /* Context Monitor drawer (collapsible) */
+        .context-monitor {
+            height: 180px;
+            border-top: 1px solid var(--border-color);
+            background: rgba(9, 10, 14, 0.9);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .monitor-header {
+            padding: 8px 16px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 11px;
+            color: var(--text-muted);
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .monitor-content {
+            flex: 1;
+            padding: 12px;
+            font-family: monospace;
+            font-size: 11px;
+            color: #818cf8;
+            overflow: auto;
+            white-space: pre;
+            line-height: 1.4;
+        }
+
+        /* Right Side: Elastic Canvas Workspace */
+        .canvas-workspace {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .canvas-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px 24px;
+            background: rgba(17, 19, 24, 0.4);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .canvas-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .canvas-title h2 {
+            font-family: var(--font-display);
+            font-size: 16px;
+            font-weight: 500;
+        }
+
+        .canvas-mode-tag {
+            background: rgba(168, 85, 247, 0.1);
+            border: 1px solid rgba(168, 85, 247, 0.3);
+            color: #d8b4fe;
+            font-size: 10px;
+            padding: 2px 8px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            font-weight: 600;
+        }
+
+        .canvas-viewport {
+            flex: 1;
+            padding: 24px;
+            overflow-y: auto;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            max-width: 480px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 16px;
+            animation: fadeIn 0.6s ease-out;
+        }
+
+        .empty-state i {
+            color: var(--text-dark);
+            background: rgba(255, 255, 255, 0.02);
+            padding: 24px;
+            border-radius: 50%;
+            border: 1px dashed var(--border-color);
+            margin-bottom: 8px;
+        }
+
+        .empty-state h3 {
+            font-family: var(--font-display);
+            font-size: 20px;
+            font-weight: 500;
+        }
+
+        .empty-state p {
+            color: var(--text-muted);
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        /* Dynamic Grid Layouts */
+        .dynamic-grid {
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 20px;
+            width: 100%;
+            height: fit-content;
+            align-items: start;
+        }
+
+        /* UI Cards - Glassmorphism style */
+        .ui-card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            backdrop-filter: blur(16px);
+            transition: var(--transition-bounce);
+            position: relative;
+            overflow: hidden;
+            animation: slideUpFade 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+
+        .ui-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent);
+        }
+
+        .ui-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(255, 255, 255, 0.12);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+        }
+
+        .card-header-simple {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .card-title-simple {
+            font-family: var(--font-display);
+            font-size: 14px;
+            color: var(--text-muted);
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .card-header-icon {
+            color: var(--color-primary);
+            opacity: 0.8;
+        }
+
+        /* Metric Card Specifics */
+        .metric-value {
+            font-family: var(--font-display);
+            font-size: 32px;
+            font-weight: 700;
+            margin-bottom: 6px;
+            background: linear-gradient(135deg, #fff 60%, var(--text-muted) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .metric-trend {
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-weight: 500;
+        }
+
+        .trend-up {
+            color: var(--color-success);
+        }
+
+        .trend-down {
+            color: var(--color-danger);
+        }
+
+        /* Dynamic Table Grid style */
+        .grid-wrapper {
+            overflow-x: auto;
+            width: 100%;
+        }
+
+        table.data-grid {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 13px;
+        }
+
+        table.data-grid th {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-muted);
+            font-weight: 500;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        table.data-grid td {
+            padding: 14px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            color: var(--text-main);
+        }
+
+        table.data-grid tr:last-child td {
+            border-bottom: none;
+        }
+
+        table.data-grid tr:hover td {
+            background-color: rgba(255, 255, 255, 0.02);
+        }
+
+        .table-badge {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        .badge-success { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.2); }
+        .badge-warning { background: rgba(245, 158, 11, 0.15); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.2); }
+        .badge-danger { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.2); }
+        .badge-primary { background: rgba(99, 102, 241, 0.15); color: #818cf8; border: 1px solid rgba(99, 102, 241, 0.2); }
+
+        /* Custom Interactive SVG charts */
+        .chart-container-custom {
+            width: 100%;
+            height: 200px;
+            position: relative;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            padding-top: 20px;
+        }
+
+        .chart-svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+        }
+
+        .chart-grid-line {
+            stroke: rgba(255, 255, 255, 0.03);
+            stroke-width: 1;
+        }
+
+        .chart-path-line {
+            fill: none;
+            stroke: url(#chart-gradient);
+            stroke-width: 3.5;
+            stroke-linecap: round;
+            filter: drop-shadow(0 4px 12px rgba(99, 102, 241, 0.3));
+            stroke-dasharray: 1000;
+            stroke-dashoffset: 1000;
+            animation: drawLine 2s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+        }
+
+        .chart-area-fill {
+            fill: url(#area-gradient);
+            opacity: 0.15;
+            animation: fadeIn 1s ease-out 0.8s both;
+        }
+
+        .chart-dot {
+            fill: #111318;
+            stroke: var(--color-primary);
+            stroke-width: 2.5;
+            cursor: pointer;
+            transition: var(--transition-bounce);
+        }
+
+        .chart-dot:hover {
+            r: 7;
+            fill: var(--color-primary);
+            filter: drop-shadow(0 0 6px var(--color-primary));
+        }
+
+        .chart-tooltip {
+            position: absolute;
+            background: #1e293b;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 6px 10px;
+            border-radius: 6px;
+            color: white;
+            font-size: 11px;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.2s;
+            transform: translate(-50%, -100%);
+            margin-top: -8px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Controls (Filter panel/Forms) generated in Dynamic UI */
+        .form-group-custom {
+            margin-bottom: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-group-custom label {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .form-input-custom {
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-main);
+            font-size: 13px;
+            padding: 8px 12px;
+            outline: none;
+            font-family: var(--font-body);
+            transition: var(--transition-smooth);
+        }
+
+        .form-input-custom:focus {
+            border-color: var(--color-primary);
+        }
+
+        .form-select-custom {
+            appearance: none;
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-main);
+            font-size: 13px;
+            padding: 8px 12px;
+            outline: none;
+            font-family: var(--font-body);
+            transition: var(--transition-smooth);
+            cursor: pointer;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%239ca3af' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            background-size: 14px;
+            padding-right: 32px;
+        }
+
+        .form-select-custom:focus {
+            border-color: var(--color-primary);
+        }
+
+        /* Dynamic Actions Panel (Operations) */
+        .interactive-range-panel {
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+
+        .range-slider-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .range-slider-group input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: rgba(255, 255, 255, 0.1);
+            outline: none;
+            cursor: pointer;
+        }
+
+        .range-slider-group input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--color-primary);
+            cursor: pointer;
+            box-shadow: 0 0 6px var(--color-primary);
+            transition: var(--transition-bounce);
+        }
+
+        .range-slider-group input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        .btn-action-primary {
+            width: 100%;
+            background: linear-gradient(135deg, var(--color-primary), var(--color-secondary));
+            color: white;
+            border: none;
+            border-radius: 6px;
+            padding: 10px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            font-family: var(--font-body);
+        }
+
+        .btn-action-primary:hover {
+            opacity: 0.95;
+            box-shadow: 0 0 12px rgba(168, 85, 247, 0.3);
+        }
+
+        .btn-action-secondary {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 10px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: var(--transition-smooth);
+            font-family: var(--font-body);
+        }
+
+        .btn-action-secondary:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        /* Interactive Timeline (Customer Support) */
+        .timeline-container {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            position: relative;
+            padding-left: 16px;
+        }
+
+        .timeline-container::before {
+            content: '';
+            position: absolute;
+            left: 4px;
+            top: 4px;
+            bottom: 4px;
+            width: 2px;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .timeline-item {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            cursor: pointer;
+            padding: 4px 8px;
+            border-radius: 6px;
+            transition: var(--transition-smooth);
+        }
+
+        .timeline-item:hover {
+            background: rgba(255, 255, 255, 0.02);
+        }
+
+        .timeline-marker {
+            position: absolute;
+            left: -16px;
+            top: 8px;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--text-dark);
+            border: 2px solid var(--bg-surface);
+            transition: var(--transition-smooth);
+        }
+
+        .timeline-item.active .timeline-marker {
+            background: var(--color-secondary);
+            box-shadow: 0 0 6px var(--color-secondary);
+        }
+
+        .timeline-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .timeline-title {
+            font-size: 13px;
+            font-weight: 600;
+        }
+
+        .timeline-time {
+            font-size: 11px;
+            color: var(--text-dark);
+        }
+
+        .timeline-desc {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        /* Toast Notifications */
+        .toast {
+            position: absolute;
+            bottom: 24px;
+            right: 24px;
+            background: #1e293b;
+            border-left: 4px solid var(--color-success);
+            border-top: 1px solid rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            border-right: 1px solid rgba(255, 255, 255, 0.05);
+            padding: 12px 20px;
+            border-radius: 0 8px 8px 0;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 13px;
+            color: white;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+            transform: translateY(120%);
+            opacity: 0;
+            transition: var(--transition-bounce);
+            z-index: 100;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        /* SVG Map nodes (Operations Center visualization) */
+        .operations-map {
+            width: 100%;
+            height: 180px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            position: relative;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .map-grid-mesh {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background-size: 16px 16px;
+            background-image: 
+                linear-gradient(to right, rgba(255,255,255,0.01) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(255,255,255,0.01) 1px, transparent 1px);
+        }
+
+        .map-node {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            cursor: pointer;
+            transition: var(--transition-bounce);
+        }
+
+        .map-node.warning {
+            background-color: var(--color-warning);
+            box-shadow: 0 0 10px var(--color-warning);
+            animation: pulse-glow 1s infinite alternate;
+        }
+
+        .map-node.success {
+            background-color: var(--color-success);
+            box-shadow: 0 0 10px var(--color-success);
+        }
+
+        .map-connection {
+            position: absolute;
+            height: 1px;
+            background: rgba(255, 255, 255, 0.05);
+            transform-origin: left center;
+        }
+
+        /* Keyframes */
+        @keyframes pulse-glow {
+            0% { transform: scale(1); opacity: 0.8; box-shadow: 0 0 4px currentColor; }
+            100% { transform: scale(1.2); opacity: 1; box-shadow: 0 0 12px currentColor; }
+        }
+
+        @keyframes drawLine {
+            to { stroke-dashoffset: 0; }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @keyframes slideUpFade {
+            from { opacity: 0; transform: translateY(12px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .loading-ring {
+            display: inline-block;
+            width: 18px;
+            height: 18px;
+            border: 2px solid rgba(255,255,255,0.2);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 0.8s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo-container">
+            <i data-lucide="layers" width="24" height="24"></i>
+            <h1>Dynamic UI Agent</h1>
+            <span class="badge">R&D Prototype</span>
+        </div>
+        <div class="actions">
+            <div class="status-indicator">
+                <div class="status-dot idle" id="status-dot"></div>
+                <span id="status-text">Agent Idle</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="main-container">
+        
+        <!-- Left Side: Agent Console -->
+        <aside class="agent-console">
+            
+            <div class="console-header">
+                <span>Agent Console</span>
+                <i data-lucide="terminal" width="16" height="16"></i>
+            </div>
+
+            <!-- Chat & Log Feed -->
+            <div class="chat-history" id="chat-history">
+                <div class="chat-bubble agent">
+                    Hello! I am the Dynamic UI Agent. I can construct custom user interfaces on the fly to help you achieve your goals. 
+                    <br><br>
+                    Try selecting one of the research scenarios below, or type your goals directly into the input bar.
+                </div>
+                
+                <!-- Internal execution logs (hidden by default) -->
+                <div class="agent-log-container" id="agent-logs"></div>
+            </div>
+
+            <!-- Suggestion Shortcuts -->
+            <div class="chat-suggestions">
+                <p>Select a Research Scenario</p>
+                <div class="suggestion-grid">
+                    <button class="suggestion-btn" onclick="triggerScenario('sales')">📊 Sales Analytics</button>
+                    <button class="suggestion-btn" onclick="triggerScenario('ops')">⚙️ Operations Management</button>
+                    <button class="suggestion-btn" onclick="triggerScenario('support')">🤝 Customer Support</button>
+                    <button class="suggestion-btn" onclick="triggerScenario('exec')">👑 Executive Reporting</button>
+                </div>
+            </div>
+
+            <!-- Input bar -->
+            <div class="input-area">
+                <form id="input-form" onsubmit="handleCustomInput(event)">
+                    <div class="input-wrapper">
+                        <input type="text" id="user-input" placeholder="Expression of goal (e.g., 'Analyze Sales Pipeline')...">
+                        <button type="submit" class="send-btn">
+                            <i data-lucide="send" width="16" height="16"></i>
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Context JSON Inspector -->
+            <div class="context-monitor">
+                <div class="monitor-header">
+                    <span>Active Session Context (JSON Schema)</span>
+                    <i data-lucide="code" width="14" height="14"></i>
+                </div>
+                <div class="monitor-content" id="context-json">{}</div>
+            </div>
+
+        </aside>
+
+        <!-- Right Side: Elastic Canvas -->
+        <main class="canvas-workspace">
+            <div class="canvas-header">
+                <div class="canvas-title">
+                    <i data-lucide="monitor" width="18" height="18" style="color: var(--text-muted);"></i>
+                    <h2>Elastic UI Canvas</h2>
+                </div>
+                <div class="canvas-mode-tag">Dynamic Rendering</div>
+            </div>
+
+            <div class="canvas-viewport" id="canvas-viewport">
+                <!-- Initial Empty State -->
+                <div class="empty-state" id="empty-state">
+                    <i data-lucide="sparkles" width="48" height="48"></i>
+                    <h3>Ready for Layout Generation</h3>
+                    <p>Enter a command or choose a pre-configured scenario in the Agent Console. The agent will parse your intent and synthesize the user interface dynamically.</p>
+                </div>
+            </div>
+        </main>
+
+    </div>
+
+    <!-- Live Toast Message -->
+    <div class="toast" id="toast-message">
+        <i data-lucide="check-circle" width="18" height="18" style="color: var(--color-success);"></i>
+        <span id="toast-text">Success Message</span>
+    </div>
+
+    <script>
+        // Scenario Schemas & Manifests
+        const schemas = {
+            sales: {
+                layout: "grid",
+                title: "Sales Pipeline Dashboard",
+                context: {
+                    userRole: "Sales Executive",
+                    focusArea: "Q3 Forecast",
+                    selectedSegment: "Enterprise"
+                },
+                components: [
+                    {
+                        id: "sales-metric-1",
+                        type: "MetricCard",
+                        colSpan: 4,
+                        props: {
+                            title: "Weighted Pipeline",
+                            value: "$1,420,000",
+                            trend: "+14.2% vs last month",
+                            trendDirection: "up",
+                            icon: "trending-up"
+                        }
+                    },
+                    {
+                        id: "sales-metric-2",
+                        type: "MetricCard",
+                        colSpan: 4,
+                        props: {
+                            title: "Win Rate Ratio",
+                            value: "31.8%",
+                            trend: "-2.1% vs target",
+                            trendDirection: "down",
+                            icon: "percent"
+                        }
+                    },
+                    {
+                        id: "sales-metric-3",
+                        type: "MetricCard",
+                        colSpan: 4,
+                        props: {
+                            title: "Average Deal Size",
+                            value: "$89,500",
+                            trend: "+6.8% quarterly",
+                            trendDirection: "up",
+                            icon: "dollar-sign"
+                        }
+                    },
+                    {
+                        id: "sales-chart",
+                        type: "LineChart",
+                        colSpan: 8,
+                        props: {
+                            title: "Pipeline Accumulation Velocity",
+                            labels: ["Jan", "Feb", "Mar", "Apr", "May", "Jun"],
+                            points: [420, 680, 850, 990, 1220, 1420],
+                            yMax: 1600
+                        }
+                    },
+                    {
+                        id: "sales-filters",
+                        type: "FiltersPanel",
+                        colSpan: 4,
+                        props: {
+                            title: "Pipeline Segment Filters",
+                            options: ["All Segments", "Enterprise", "Mid-Market", "SMB"],
+                            selected: "Enterprise"
+                        }
+                    },
+                    {
+                        id: "sales-grid",
+                        type: "DataGrid",
+                        colSpan: 12,
+                        props: {
+                            title: "High-Priority Deals Closing Q3",
+                            headers: ["Account Name", "Value", "Stage", "Close Date", "Owner"],
+                            rows: [
+                                ["Acme Corporation", "$280,000", "Negotiation", "2026-06-15", "Jane Doe"],
+                                ["Globex Industries", "$450,000", "Value Proposition", "2026-06-28", "John Smith"],
+                                ["Initech Partners", "$180,000", "Proposal Sent", "2026-07-02", "Jane Doe"],
+                                ["Umbrella Corp", "$510,000", "Contract Review", "2026-06-20", "Bob Williams"]
+                            ]
+                        }
+                    }
+                ]
+            },
+            ops: {
+                layout: "grid",
+                title: "Operational Logistics Control",
+                context: {
+                    userRole: "Operations Lead",
+                    focusArea: "Fulfillment Centers",
+                    activeAlertCount: 1
+                },
+                components: [
+                    {
+                        id: "ops-metric-1",
+                        type: "MetricCard",
+                        colSpan: 4,
+                        props: {
+                            title: "Active Throughput",
+                            value: "84.2%",
+                            trend: "Optimal Range: >85%",
+                            trendDirection: "down",
+                            icon: "zap"
+                        }
+                    },
+                    {
+                        id: "ops-metric-2",
+                        type: "MetricCard",
+                        colSpan: 4,
+                        props: {
+                            title: "Backlog Count",
+                            value: "1,240 pkgs",
+                            trend: "Within normal limits",
+                            trendDirection: "up",
+                            icon: "package"
+                        }
+                    },
+                    {
+                        id: "ops-metric-3",
+                        type: "MetricCard",
+                        colSpan: 4,
+                        props: {
+                            title: "Average Loading Latency",
+                            value: "12.4 min",
+                            trend: "-1.5 min improvement",
+                            trendDirection: "up",
+                            icon: "clock"
+                        }
+                    },
+                    {
+                        id: "ops-map",
+                        type: "FulfillmentMap",
+                        colSpan: 8,
+                        props: {
+                            title: "Hub Diagnostics & Routing Connections",
+                            nodes: [
+                                { name: "Eastern Hub (FC-1)", x: 20, y: 30, status: "success", throughput: "92%" },
+                                { name: "Western Hub (FC-2)", x: 80, y: 70, status: "success", throughput: "88%" },
+                                { name: "Central Terminal (FC-3)", x: 50, y: 40, status: "warning", throughput: "72.4%" }
+                            ]
+                        }
+                    },
+                    {
+                        id: "ops-actions",
+                        type: "OperationalControls",
+                        colSpan: 4,
+                        props: {
+                            title: "Intelligent Resource Reallocation",
+                            activeHub: "Central Terminal (FC-3)",
+                            staffAllocation: 75
+                        }
+                    }
+                ]
+            },
+            support: {
+                layout: "grid",
+                title: "Interactive Customer Support Hub",
+                context: {
+                    userRole: "Customer Success Lead",
+                    focusArea: "Key Account Issues",
+                    activeAccount: "Acme Corporation"
+                },
+                components: [
+                    {
+                        id: "supp-timeline",
+                        type: "InteractionTimeline",
+                        colSpan: 6,
+                        props: {
+                            title: "Acme Corp Account Journey Timeline",
+                            events: [
+                                { title: "Urgent Shipping Delay Ticket", desc: "Order #9342 delayed in Central Hub", time: "2 hours ago", active: true },
+                                { title: "Contract Renewal Completed", desc: "Enterprise package renewed for 12 months", time: "3 days ago", active: false },
+                                { title: "Custom Integration Ticket", desc: "Resolved API authentication error", time: "1 week ago", active: false }
+                            ]
+                        }
+                    },
+                    {
+                        id: "supp-form",
+                        type: "DynamicMailComposer",
+                        colSpan: 6,
+                        props: {
+                            title: "Agent Assistant: Respond to Acme Corp",
+                            recipient: "acme.procurement@acme.com",
+                            suggestedSubject: "Update Regarding Shipping Delays (Order #9342)",
+                            suggestedBody: "Hello Team,\n\nI have investigated the transit status of Order #9342. A logistics sub-agent was dispatched, and the bottleneck at Central Hub has been resolved. Expected delivery is tomorrow before 12:00 PM EST.\n\nBest regards,\nCustomer Success"
+                        }
+                    }
+                ]
+            },
+            exec: {
+                layout: "grid",
+                title: "Executive Revenue Briefing",
+                context: {
+                    userRole: "Chief Executive Officer",
+                    focusArea: "Q2 Board Preparation",
+                    summaryStatus: "Synthesized"
+                },
+                components: [
+                    {
+                        id: "exec-gauge",
+                        type: "GaugeChart",
+                        colSpan: 4,
+                        props: {
+                            title: "Q2 Financial Target Index",
+                            value: "96.4%",
+                            target: "$4.0M of $4.15M target"
+                        }
+                    },
+                    {
+                        id: "exec-metric-1",
+                        type: "MetricCard",
+                        colSpan: 4,
+                        props: {
+                            title: "Net Annual Retention",
+                            value: "114.2%",
+                            trend: "+2.1% YoY",
+                            trendDirection: "up",
+                            icon: "shield-check"
+                        }
+                    },
+                    {
+                        id: "exec-metric-2",
+                        type: "MetricCard",
+                        colSpan: 4,
+                        props: {
+                            title: "Gross Sales Margins",
+                            value: "78.4%",
+                            trend: "Stable vs Q1",
+                            trendDirection: "up",
+                            icon: "bar-chart-3"
+                        }
+                    },
+                    {
+                        id: "exec-summary",
+                        type: "ExecutiveSummary",
+                        colSpan: 12,
+                        props: {
+                            title: "AI-Synthesized Executive Briefing Summary",
+                            text: "We are currently operating at **96.4%** of our Q2 revenue targets, driven heavily by enterprise tier contracts which accounted for **68.2%** of gross margins. Customer retention indicators are strong, recording an NDR of **114.2%**. The critical growth factor is mitigating logistics latencies seen earlier in the quarter, which have now been optimized."
+                        }
+                    }
+                ]
+            }
+        };
+
+        // Initialize Lucide Icons
+        window.addEventListener('DOMContentLoaded', () => {
+            lucide.createIcons();
+        });
+
+        // UI State Variables
+        let isProcessing = false;
+        let activeScenario = null;
+        let currentLogs = [];
+
+        // Elements
+        const viewport = document.getElementById('canvas-viewport');
+        const emptyState = document.getElementById('empty-state');
+        const statusDot = document.getElementById('status-dot');
+        const statusText = document.getElementById('status-text');
+        const agentLogs = document.getElementById('agent-logs');
+        const chatHistory = document.getElementById('chat-history');
+        const contextJson = document.getElementById('context-json');
+        const toast = document.getElementById('toast-message');
+        const toastText = document.getElementById('toast-text');
+
+        // Helper to output to the simulator log screen
+        function log(message, type = 'info') {
+            const time = new Date().toLocaleTimeString().split(' ')[0];
+            let typeClass = '';
+            if (type === 'success') typeClass = 'success';
+            if (type === 'warning') typeClass = 'warning';
+            if (type === 'system') typeClass = 'system';
+            
+            const logLine = `<div class="agent-log-line ${typeClass}">[${time}] ${message}</div>`;
+            agentLogs.innerHTML += logLine;
+            agentLogs.scrollTop = agentLogs.scrollHeight;
+        }
+
+        // Display a Toast Notification
+        function showToast(text, type = 'success') {
+            toastText.textContent = text;
+            toast.className = `toast show`;
+            setTimeout(() => {
+                toast.className = `toast`;
+            }, 3000);
+        }
+
+        // Trigger Layout Generation Loop
+        function triggerScenario(key) {
+            if (isProcessing) return;
+            
+            isProcessing = true;
+            activeScenario = key;
+            
+            // Set indicator state
+            statusDot.className = 'status-dot processing';
+            statusText.textContent = 'Generating UI...';
+            
+            // Add user message to history
+            const displayNames = {
+                sales: "Generate Sales Analytics Dashboard",
+                ops: "Open Operations Logistics Hub",
+                support: "Create Support Interface for Acme Corp",
+                exec: "Build Executive Briefing View"
+            };
+            
+            appendMessage(displayNames[key] || "Synthesize Workflow Layout", "user");
+            
+            // Show Log Console
+            agentLogs.style.display = 'block';
+            agentLogs.innerHTML = '';
+            log("Initializing Dynamic UI generation sequence...", "system");
+            
+            // Simulation steps with timings
+            setTimeout(() => {
+                log(`Parsing user intent: "Requesting ${key} context"`, "info");
+                log(`Retrieving active session metadata and authorization tokens...`, "info");
+            }, 400);
+
+            setTimeout(() => {
+                log(`Analyzing data schemas and target endpoints...`, "info");
+                log(`Session role detected: "${schemas[key].context.userRole}"`, "success");
+            }, 800);
+
+            setTimeout(() => {
+                log(`Component Selector: Matching intent to best-fit widgets...`, "info");
+                schemas[key].components.forEach(comp => {
+                    log(`-> Selected ${comp.type} (ColSpan: ${comp.colSpan})`, "info");
+                });
+            }, 1300);
+
+            setTimeout(() => {
+                log(`Assembling JSON Layout Manifest...`, "warning");
+                // Update Context Inspector
+                contextJson.textContent = JSON.stringify(schemas[key], null, 2);
+            }, 1800);
+
+            setTimeout(() => {
+                log(`JSON Layout Manifest successfully compiled!`, "success");
+                log(`Dispatching viewport event loop to render components.`, "system");
+                
+                // Perform dynamic rendering
+                renderCanvas(schemas[key]);
+                
+                // Complete action
+                isProcessing = false;
+                statusDot.className = 'status-dot';
+                statusText.textContent = 'Agent Idle';
+                appendMessage(`Successfully assembled and rendered: "${schemas[key].title}" on your viewport.`, "agent");
+            }, 2300);
+        }
+
+        // Append Chat Bubble
+        function appendMessage(text, sender) {
+            const bubble = document.createElement('div');
+            bubble.className = `chat-bubble ${sender}`;
+            bubble.innerHTML = text;
+            chatHistory.appendChild(bubble);
+            chatHistory.scrollTop = chatHistory.scrollHeight;
+        }
+
+        // Dynamic UI Generation Engine (Interprets layout JSON & builds markup)
+        function renderCanvas(manifest) {
+            viewport.innerHTML = '';
+            
+            const grid = document.createElement('div');
+            grid.className = 'dynamic-grid';
+            
+            manifest.components.forEach(comp => {
+                const card = document.createElement('div');
+                card.className = 'ui-card';
+                card.style.gridColumn = `span ${comp.colSpan}`;
+                
+                // Build inner component HTML depending on component type
+                switch(comp.type) {
+                    case 'MetricCard':
+                        card.innerHTML = buildMetricCard(comp.props);
+                        break;
+                    case 'LineChart':
+                        card.innerHTML = buildLineChart(comp.props);
+                        break;
+                    case 'FiltersPanel':
+                        card.innerHTML = buildFiltersPanel(comp.props);
+                        break;
+                    case 'DataGrid':
+                        card.innerHTML = buildDataGrid(comp.props);
+                        break;
+                    case 'FulfillmentMap':
+                        card.innerHTML = buildFulfillmentMap(comp.props);
+                        break;
+                    case 'OperationalControls':
+                        card.innerHTML = buildOperationalControls(comp.props);
+                        break;
+                    case 'InteractionTimeline':
+                        card.innerHTML = buildInteractionTimeline(comp.props);
+                        break;
+                    case 'DynamicMailComposer':
+                        card.innerHTML = buildMailComposer(comp.props);
+                        break;
+                    case 'GaugeChart':
+                        card.innerHTML = buildGaugeChart(comp.props);
+                        break;
+                    case 'ExecutiveSummary':
+                        card.innerHTML = buildExecutiveSummary(comp.props);
+                        break;
+                    default:
+                        card.innerHTML = `<h3>Unknown Component</h3>`;
+                }
+                
+                grid.appendChild(card);
+            });
+            
+            viewport.appendChild(grid);
+            lucide.createIcons(); // Initialize newly created icon tags
+        }
+
+        /* --- Component HTML Generation Functions --- */
+
+        function buildMetricCard(props) {
+            const iconName = props.icon || "trending-up";
+            const trendClass = props.trendDirection === 'up' ? 'trend-up' : 'trend-down';
+            const arrow = props.trendDirection === 'up' ? 'arrow-up-right' : 'arrow-down-right';
+            
+            return `
+                <div class="card-header-simple">
+                    <span class="card-title-simple">${props.title}</span>
+                    <i class="card-header-icon" data-lucide="${iconName}" width="16" height="16"></i>
+                </div>
+                <div class="metric-value">${props.value}</div>
+                <div class="metric-trend ${trendClass}">
+                    <i data-lucide="${arrow}" width="14" height="14"></i>
+                    <span>${props.trend}</span>
+                </div>
+            `;
+        }
+
+        function buildLineChart(props) {
+            // Compute SVG Points based on data
+            const width = 500;
+            const height = 140;
+            const maxVal = props.yMax || 1000;
+            
+            // Map values to coordinates
+            const pointsStr = props.points.map((pt, index) => {
+                const x = (index / (props.points.length - 1)) * width;
+                const y = height - (pt / maxVal) * height;
+                return `${x},${y}`;
+            }).join(' ');
+
+            // Compute SVG path string
+            let pathD = `M ${pointsStr}`;
+            
+            // Compute SVG area path string
+            const firstPt = props.points[0];
+            const lastPt = props.points[props.points.length - 1];
+            const areaD = `M 0,${height} L ${pointsStr} L ${width},${height} Z`;
+
+            // Draw labels
+            let labelElements = '';
+            props.labels.forEach((label, idx) => {
+                const x = (idx / (props.labels.length - 1)) * 96; // percentage offset
+                labelElements += `<span style="position: absolute; left: ${x}%; transform: translateX(-50%); bottom: 0; font-size: 10px; color: var(--text-dark); font-weight:500;">${label}</span>`;
+            });
+
+            return `
+                <div class="card-header-simple" style="margin-bottom: 8px;">
+                    <span class="card-title-simple">${props.title}</span>
+                    <i class="card-header-icon" data-lucide="line-chart" width="16" height="16"></i>
+                </div>
+                <div class="chart-container-custom" style="padding-bottom: 20px;">
+                    <svg viewBox="0 0 ${width} ${height}" class="chart-svg">
+                        <defs>
+                            <linearGradient id="chart-gradient" x1="0" y1="0" x2="1" y2="0">
+                                <stop offset="0%" stop-color="var(--color-primary)" />
+                                <stop offset="100%" stop-color="var(--color-secondary)" />
+                            </linearGradient>
+                            <linearGradient id="area-gradient" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stop-color="var(--color-primary)" stop-opacity="0.4" />
+                                <stop offset="100%" stop-color="var(--color-primary)" stop-opacity="0" />
+                            </linearGradient>
+                        </defs>
+                        <!-- Grid Lines -->
+                        <line x1="0" y1="${height * 0.25}" x2="${width}" y2="${height * 0.25}" class="chart-grid-line" />
+                        <line x1="0" y1="${height * 0.5}" x2="${width}" y2="${height * 0.5}" class="chart-grid-line" />
+                        <line x1="0" y1="${height * 0.75}" x2="${width}" y2="${height * 0.75}" class="chart-grid-line" />
+                        
+                        <!-- Area -->
+                        <path d="${areaD}" class="chart-area-fill" />
+                        <!-- Line -->
+                        <path d="${pathD}" class="chart-path-line" />
+                        
+                        <!-- Interactivity Dots -->
+                        ${props.points.map((pt, idx) => {
+                            const x = (idx / (props.points.length - 1)) * width;
+                            const y = height - (pt / maxVal) * height;
+                            return `<circle cx="${x}" cy="${y}" r="5" class="chart-dot" onclick="showChartValue('${props.labels[idx]}', ${pt})" />`;
+                        }).join('')}
+                    </svg>
+                    <div style="position: absolute; bottom: 0; left: 0; right: 0; height: 16px;">
+                        ${labelElements}
+                    </div>
+                </div>
+            `;
+        }
+
+        function buildFiltersPanel(props) {
+            let optionsHtml = '';
+            props.options.forEach(opt => {
+                const isSelected = opt === props.selected;
+                optionsHtml += `<option value="${opt}" ${isSelected ? 'selected' : ''}>${opt}</option>`;
+            });
+
+            return `
+                <div class="card-header-simple">
+                    <span class="card-title-simple">${props.title}</span>
+                    <i class="card-header-icon" data-lucide="sliders-horizontal" width="16" height="16"></i>
+                </div>
+                <div class="form-group-custom" style="margin-top: 12px;">
+                    <label>Select Pipeline Segment</label>
+                    <select class="form-select-custom" onchange="filterSalesGrid(this.value)">
+                        ${optionsHtml}
+                    </select>
+                </div>
+                <div style="margin-top: 20px; font-size: 11px; color: var(--text-dark); line-height: 1.4;">
+                    <i data-lucide="info" width="12" height="12" style="display:inline-block; vertical-align:middle; margin-right:4px;"></i>
+                    Changing this segment updates the bound Datagrid & metrics dynamically.
+                </div>
+            `;
+        }
+
+        function buildDataGrid(props) {
+            let ths = '';
+            props.headers.forEach(h => {
+                ths += `<th>${h}</th>`;
+            });
+
+            let trs = '';
+            props.rows.forEach(row => {
+                trs += `<tr>`;
+                row.forEach((cell, idx) => {
+                    if (idx === 2) { // Stage formatting
+                        let badgeType = 'badge-primary';
+                        if (cell === 'Negotiation') badgeType = 'badge-warning';
+                        if (cell === 'Contract Review') badgeType = 'badge-success';
+                        trs += `<td><span class="table-badge ${badgeType}">${cell}</span></td>`;
+                    } else if (idx === 1) { // Value formatting
+                        trs += `<td style="font-weight: 500; font-family: var(--font-display);">${cell}</td>`;
+                    } else {
+                        trs += `<td>${cell}</td>`;
+                    }
+                });
+                trs += `</tr>`;
+            });
+
+            return `
+                <div class="card-header-simple">
+                    <span class="card-title-simple">${props.title}</span>
+                    <i class="card-header-icon" data-lucide="table" width="16" height="16"></i>
+                </div>
+                <div class="grid-wrapper">
+                    <table class="data-grid" id="sales-data-table">
+                        <thead>
+                            <tr>${ths}</tr>
+                        </thead>
+                        <tbody>
+                            ${trs}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
+        function buildFulfillmentMap(props) {
+            let nodesHtml = '';
+            props.nodes.forEach(node => {
+                const nodeClass = node.status === 'warning' ? 'warning' : 'success';
+                nodesHtml += `
+                    <div class="map-node ${nodeClass}" 
+                         style="left: ${node.x}%; top: ${node.y}%;" 
+                         title="${node.name} (Throughput: ${node.throughput})"
+                         onclick="showHubStats('${node.name}', '${node.throughput}')">
+                    </div>
+                `;
+            });
+
+            return `
+                <div class="card-header-simple">
+                    <span class="card-title-simple">${props.title}</span>
+                    <i class="card-header-icon" data-lucide="map" width="16" height="16"></i>
+                </div>
+                <div class="operations-map">
+                    <div class="map-grid-mesh"></div>
+                    <!-- Connection SVG line simulating agent routes -->
+                    <svg style="position: absolute; top:0; left:0; width:100%; height:100%; pointer-events:none;">
+                        <line x1="20%" y1="30%" x2="50%" y2="40%" stroke="rgba(255,255,255,0.06)" stroke-width="1.5" />
+                        <line x1="50%" y1="40%" x2="80%" y2="70%" stroke="rgba(255,255,255,0.06)" stroke-width="1.5" />
+                    </svg>
+                    ${nodesHtml}
+                </div>
+                <div style="display:flex; justify-content:space-between; margin-top: 12px; font-size:11px; color:var(--text-muted);">
+                    <span>🟢 Green: Optimal Operation</span>
+                    <span>🟡 Yellow: Bottleneck Alerted</span>
+                </div>
+            `;
+        }
+
+        function buildOperationalControls(props) {
+            return `
+                <div class="card-header-simple">
+                    <span class="card-title-simple">${props.title}</span>
+                    <i class="card-header-icon" data-lucide="sliders" width="16" height="16"></i>
+                </div>
+                <div style="font-size: 13px; line-height:1.5;">
+                    <span style="color:var(--text-muted);">Selected Bottleneck Hub:</span><br>
+                    <strong style="color:var(--color-warning);" id="ops-selected-hub">${props.activeHub}</strong>
+                </div>
+                
+                <div class="interactive-range-panel">
+                    <div class="range-slider-group">
+                        <div class="slider-header">
+                            <span>Adjust Logistics Allocation</span>
+                            <span id="slider-val">${props.staffAllocation}%</span>
+                        </div>
+                        <input type="range" min="30" max="100" value="${props.staffAllocation}" oninput="updateLogisticsSlider(this.value)">
+                    </div>
+                    <button class="btn-action-primary" style="margin-bottom:8px;" onclick="optimizeOperationalResources()">Optimize Staff Route</button>
+                    <button class="btn-action-secondary" onclick="simulateAgentAudit()">Deploy Monitoring Drone</button>
+                </div>
+            `;
+        }
+
+        function buildInteractionTimeline(props) {
+            let itemsHtml = '';
+            props.events.forEach(e => {
+                itemsHtml += `
+                    <div class="timeline-item ${e.active ? 'active' : ''}" onclick="selectTimelineEvent(this)">
+                        <div class="timeline-marker"></div>
+                        <div class="timeline-header">
+                            <span class="timeline-title">${e.title}</span>
+                            <span class="timeline-time">${e.time}</span>
+                        </div>
+                        <div class="timeline-desc">${e.desc}</div>
+                    </div>
+                `;
+            });
+
+            return `
+                <div class="card-header-simple">
+                    <span class="card-title-simple">${props.title}</span>
+                    <i class="card-header-icon" data-lucide="activity" width="16" height="16"></i>
+                </div>
+                <div class="timeline-container">
+                    ${itemsHtml}
+                </div>
+            `;
+        }
+
+        function buildMailComposer(props) {
+            return `
+                <div class="card-header-simple">
+                    <span class="card-title-simple">${props.title}</span>
+                    <i class="card-header-icon" data-lucide="mail" width="16" height="16"></i>
+                </div>
+                <div class="form-group-custom">
+                    <label>Recipient Address</label>
+                    <input type="text" class="form-input-custom" value="${props.recipient}" id="mail-recipient" readonly>
+                </div>
+                <div class="form-group-custom">
+                    <label>Generated Subject</label>
+                    <input type="text" class="form-input-custom" value="${props.suggestedSubject}" id="mail-subject">
+                </div>
+                <div class="form-group-custom">
+                    <label>Suggested Resolution Message</label>
+                    <textarea class="form-input-custom" style="height: 100px; resize: none;" id="mail-body">${props.suggestedBody}</textarea>
+                </div>
+                <div style="display:flex; gap:10px; margin-top:8px;">
+                    <button class="btn-action-primary" onclick="sendDynamicResponse()">Send Resolution Email</button>
+                    <button class="btn-action-secondary" onclick="regenerateMailDraft()">Rewrite Draft</button>
+                </div>
+            `;
+        }
+
+        function buildGaugeChart(props) {
+            return `
+                <div class="card-header-simple">
+                    <span class="card-title-simple">${props.title}</span>
+                    <i class="card-header-icon" data-lucide="target" width="16" height="16"></i>
+                </div>
+                <div style="display:flex; flex-direction:column; align-items:center; justify-content:center; padding: 20px 0;">
+                    <!-- SVG Arc Gauge -->
+                    <svg width="150" height="90" viewBox="0 0 100 60">
+                        <defs>
+                            <linearGradient id="gauge-grad" x1="0" y1="0" x2="1" y2="0">
+                                <stop offset="0%" stop-color="var(--color-primary)" />
+                                <stop offset="100%" stop-color="var(--color-secondary)" />
+                            </linearGradient>
+                        </defs>
+                        <!-- Background track -->
+                        <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="rgba(255,255,255,0.05)" stroke-width="8" stroke-linecap="round"/>
+                        <!-- Value filling path -->
+                        <path d="M 10 50 A 40 40 0 0 1 90 50" fill="none" stroke="url(#gauge-grad)" stroke-width="8" stroke-linecap="round"
+                              stroke-dasharray="126" stroke-dashoffset="5" style="animation: drawLine 1.5s ease-out forwards;"/>
+                        <!-- Text -->
+                        <text x="50" y="46" font-family="var(--font-display)" font-weight="700" font-size="14" fill="#ffffff" text-anchor="middle">${props.value}</text>
+                        <text x="50" y="58" font-family="var(--font-body)" font-size="5" fill="var(--text-muted)" text-anchor="middle">REVENUE REALIZATION</text>
+                    </svg>
+                    <div style="font-size: 12px; color: var(--text-muted); margin-top: 8px;">${props.target}</div>
+                </div>
+            `;
+        }
+
+        function buildExecutiveSummary(props) {
+            return `
+                <div class="card-header-simple">
+                    <span class="card-title-simple">${props.title}</span>
+                    <i class="card-header-icon" data-lucide="file-text" width="16" height="16"></i>
+                </div>
+                <div style="font-size:14px; line-height:1.6; color:#e5e7eb; border-left:3px solid var(--color-primary); padding-left:12px; margin: 8px 0;">
+                    ${props.text}
+                </div>
+                <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:16px;">
+                    <button class="btn-action-secondary" style="width:auto; padding:6px 12px; font-size:11px;" onclick="expandSummaryDetails()">
+                        <i data-lucide="maximize" width="10" height="10" style="display:inline-block; vertical-align:middle; margin-right:4px;"></i>Expand Data Details
+                    </button>
+                    <button class="btn-action-primary" style="width:auto; padding:6px 12px; font-size:11px;" onclick="exportSummaryPDF()">
+                        <i data-lucide="download" width="10" height="10" style="display:inline-block; vertical-align:middle; margin-right:4px;"></i>Export Presentation Slide
+                    </button>
+                </div>
+            `;
+        }
+
+        /* --- Interactive Functions Inside Dynamic Elements --- */
+
+        // Sales Panel Interaction: Filter dropdown updates metrics & data table
+        function filterSalesGrid(val) {
+            log(`Dynamic Event Triggered: Filter value updated -> "${val}"`, "warning");
+            
+            const rows = {
+                "All Segments": [
+                    ["Acme Corporation", "$280,000", "Negotiation", "2026-06-15", "Jane Doe"],
+                    ["Globex Industries", "$450,000", "Value Proposition", "2026-06-28", "John Smith"],
+                    ["Initech Partners", "$180,000", "Proposal Sent", "2026-07-02", "Jane Doe"],
+                    ["Umbrella Corp", "$510,000", "Contract Review", "2026-06-20", "Bob Williams"]
+                ],
+                "Enterprise": [
+                    ["Globex Industries", "$450,000", "Value Proposition", "2026-06-28", "John Smith"],
+                    ["Umbrella Corp", "$510,000", "Contract Review", "2026-06-20", "Bob Williams"]
+                ],
+                "Mid-Market": [
+                    ["Acme Corporation", "$280,000", "Negotiation", "2026-06-15", "Jane Doe"],
+                    ["Initech Partners", "$180,000", "Proposal Sent", "2026-07-02", "Jane Doe"]
+                ],
+                "SMB": [
+                    ["Soylent Corp", "$45,000", "Qualified Leads", "2026-08-10", "Alice Cooper"],
+                    ["Vehement Media", "$75,000", "Proposal Sent", "2026-07-22", "Alice Cooper"]
+                ]
+            };
+
+            const totals = {
+                "All Segments": "$1,420,000",
+                "Enterprise": "$960,000",
+                "Mid-Market": "$460,000",
+                "SMB": "$120,000"
+            };
+
+            // Update UI schema monitor
+            let updatedSchema = JSON.parse(JSON.stringify(schemas.sales));
+            updatedSchema.context.selectedSegment = val;
+            updatedSchema.components.find(c => c.id === 'sales-filters').props.selected = val;
+            updatedSchema.components.find(c => c.id === 'sales-grid').props.rows = rows[val];
+            updatedSchema.components.find(c => c.id === 'sales-metric-1').props.value = totals[val];
+            contextJson.textContent = JSON.stringify(updatedSchema, null, 2);
+
+            // Animate transition on UI canvas
+            const tableBody = document.querySelector('#sales-data-table tbody');
+            const metricVal = document.querySelector('.metric-value');
+            
+            if (tableBody && metricVal) {
+                // Fade out values
+                tableBody.style.opacity = 0;
+                metricVal.style.opacity = 0;
+                
+                setTimeout(() => {
+                    // Update content
+                    metricVal.textContent = totals[val];
+                    
+                    let trs = '';
+                    rows[val].forEach(row => {
+                        trs += `<tr>`;
+                        row.forEach((cell, idx) => {
+                            if (idx === 2) {
+                                let badgeType = 'badge-primary';
+                                if (cell === 'Negotiation') badgeType = 'badge-warning';
+                                if (cell === 'Contract Review') badgeType = 'badge-success';
+                                trs += `<td><span class="table-badge ${badgeType}">${cell}</span></td>`;
+                            } else {
+                                trs += `<td>${cell}</td>`;
+                            }
+                        });
+                        trs += `</tr>`;
+                    });
+                    tableBody.innerHTML = trs;
+                    
+                    // Fade back in
+                    tableBody.style.transition = 'opacity 0.25s';
+                    metricVal.style.transition = 'opacity 0.25s';
+                    tableBody.style.opacity = 1;
+                    metricVal.style.opacity = 1;
+                    
+                    log(`State synchronized: Rendered ${rows[val].length} rows for segment "${val}".`, "success");
+                    showToast(`Pipeline filtered by ${val}`, "success");
+                }, 250);
+            }
+        }
+
+        function showChartValue(month, val) {
+            showToast(`${month} Accumulation: $${val}k`, "info");
+        }
+
+        // Operations Panel Interaction: Slider updates bottleneck hub data
+        function updateLogisticsSlider(val) {
+            document.getElementById('slider-val').textContent = val + '%';
+            
+            // Adjust throughput dynamically in context JSON
+            let updatedSchema = JSON.parse(JSON.stringify(schemas.ops));
+            updatedSchema.components.find(c => c.id === 'ops-actions').props.staffAllocation = parseInt(val);
+            
+            // Derive a simulated throughput metric
+            const baseVal = 72.4;
+            const boost = (val - 75) * 0.4;
+            const updatedThroughput = (baseVal + boost).toFixed(1);
+            
+            updatedSchema.components.find(c => c.id === 'ops-map').props.nodes[2].throughput = updatedThroughput + "%";
+            
+            if (parseFloat(updatedThroughput) >= 80) {
+                updatedSchema.components.find(c => c.id === 'ops-map').props.nodes[2].status = "success";
+                updatedSchema.components.find(c => c.id === 'ops-metric-1').props.value = "87.1%";
+            } else {
+                updatedSchema.components.find(c => c.id === 'ops-map').props.nodes[2].status = "warning";
+                updatedSchema.components.find(c => c.id === 'ops-metric-1').props.value = "84.2%";
+            }
+            
+            contextJson.textContent = JSON.stringify(updatedSchema, null, 2);
+        }
+
+        function optimizeOperationalResources() {
+            log("Fulfillment bottleneck optimization run requested.", "warning");
+            log("Resolving workload distribution maps... Dispatching reallocation routing script.", "info");
+            
+            // Update metric visual value to simulate dynamic optimization
+            const valEl = document.querySelector('.metric-value');
+            if (valEl) {
+                valEl.style.color = '#34d399';
+                valEl.textContent = "88.6%";
+                showToast("Workloads optimized successfully!");
+                log("Bottleneck resolved. All Fulfillment Hubs now operating within optimal range (>85%).", "success");
+            }
+        }
+
+        function simulateAgentAudit() {
+            log("Deploying Monitoring drone sub-agent...", "warning");
+            log("Querying thermal camera imagery and machine learning conveyor belt classification statistics.", "info");
+            setTimeout(() => {
+                log("Drone diagnostic feedback: Belt FC-3 clear. Packaging pile-ups: 0. Sensor alignment correct.", "success");
+                showToast("Fulfillment center audit completed. status: CLEAR.");
+            }, 1000);
+        }
+
+        // Support Hub Interaction: Selecting ticket timeline updates composition email draft
+        function selectTimelineEvent(element) {
+            // Remove active class from others
+            document.querySelectorAll('.timeline-item').forEach(item => item.classList.remove('active'));
+            element.classList.add('active');
+            
+            const title = element.querySelector('.timeline-title').textContent;
+            log(`Context Event Select: Active Focus shifted to -> "${title}"`, "info");
+            
+            // Update composition draft based on click
+            const mailSubject = document.getElementById('mail-subject');
+            const mailBody = document.getElementById('mail-body');
+            
+            if (title.includes("Shipping Delay")) {
+                mailSubject.value = "Update Regarding Shipping Delays (Order #9342)";
+                mailBody.value = "Hello Team,\n\nI have investigated the transit status of Order #9342. A logistics sub-agent was dispatched, and the bottleneck at Central Hub has been resolved. Expected delivery is tomorrow before 12:00 PM EST.\n\nBest regards,\nCustomer Success";
+            } else if (title.includes("Contract Renewal")) {
+                mailSubject.value = "Confirmation of Contract Renewal: Acme Corporation Enterprise";
+                mailBody.value = "Hi Acme Team,\n\nThank you for executing the Enterprise renewal. The updated terms are now operational in our systems. Your accounts team can access billing invoice references inside the platform.\n\nWarm regards,\nCustomer Success";
+            } else {
+                mailSubject.value = "Follow-up: Custom Integration and Auth Resolution";
+                mailBody.value = "Hello,\n\nChecking in on your API integration workspace. The OAuth token issues identified earlier seem fully resolved based on our error logs. Let us know if you require additional developer resources.\n\nBest,\nSupport";
+            }
+            
+            showToast(`Loaded Draft for: ${title.split(' ')[0]}`);
+        }
+
+        function sendDynamicResponse() {
+            const recipient = document.getElementById('mail-recipient').value;
+            log(`Communication Dispatcher: Transporting email to <${recipient}>`, "warning");
+            showToast("Resolution Email Dispatched!", "success");
+            
+            const composeArea = document.querySelector('.btn-action-primary').closest('.ui-card');
+            if (composeArea) {
+                // Clear state animation
+                composeArea.style.opacity = 0.5;
+                setTimeout(() => {
+                    composeArea.style.opacity = 1;
+                    log(`Draft delivered. Ticket status updated to PENDING_CLIENT.`, "success");
+                }, 400);
+            }
+        }
+
+        function regenerateMailDraft() {
+            log("Querying conversational engine for alternative draft synthesis...", "warning");
+            const mailBody = document.getElementById('mail-body');
+            if (mailBody) {
+                mailBody.value = "Gathering context...\nSynthesizing corporate, structured resolution statement...";
+                setTimeout(() => {
+                    mailBody.value = "Dear Procurement Team,\n\nI want to confirm that we are monitoring your pending parcel dispatch. The transit congestion has cleared, and delivery timelines have been normalized.\n\nThank you for your patience,\nOperations Desk Team";
+                    log("Alternative mail composition draft populated.", "success");
+                }, 800);
+            }
+        }
+
+        // Executive Panel Actions
+        function expandSummaryDetails() {
+            log("Expanding aggregated details from underlying database indices...", "info");
+            log("SELECT sum(amount), segment FROM billing GROUP BY segment ORDER BY sum(amount) DESC;", "system");
+            showToast("Details expanded in Agent Log.");
+        }
+
+        function exportSummaryPDF() {
+            log("Preparing visual snapshot compile for presentation deck export...", "warning");
+            showToast("Compiling presentation slide PDF...");
+            setTimeout(() => {
+                log("Deck PDF Generation completed. Artifact size: 1.42MB.", "success");
+                showToast("Download Complete: revenue_briefing_q2.pdf");
+            }, 1200);
+        }
+
+        // Custom User Input Processing
+        function handleCustomInput(event) {
+            event.preventDefault();
+            const inputField = document.getElementById('user-input');
+            const query = inputField.value.trim().toLowerCase();
+            if (!query) return;
+
+            inputField.value = '';
+            
+            if (isProcessing) return;
+            isProcessing = true;
+            
+            appendMessage(query, "user");
+            
+            // Log Console transition
+            agentLogs.style.display = 'block';
+            agentLogs.innerHTML = '';
+            log("Received custom intent command...", "system");
+            
+            statusDot.className = 'status-dot processing';
+            statusText.textContent = 'Analyzing custom intent...';
+
+            setTimeout(() => {
+                log(`Processing natural language request: "${query}"`, "info");
+            }, 300);
+
+            // Basic keyword routers mapping custom inputs to our four validated prototypes
+            setTimeout(() => {
+                if (query.includes("sales") || query.includes("pipeline") || query.includes("deal") || query.includes("revenue") || query.includes("chart")) {
+                    log("Routing intent match: SALES_ANALYTICS", "success");
+                    triggerCustomRoute('sales');
+                } else if (query.includes("ops") || query.includes("hub") || query.includes("logistic") || query.includes("center") || query.includes("route")) {
+                    log("Routing intent match: OPERATIONS_MANAGEMENT", "success");
+                    triggerCustomRoute('ops');
+                } else if (query.includes("support") || query.includes("help") || query.includes("ticket") || query.includes("customer") || query.includes("email")) {
+                    log("Routing intent match: CUSTOMER_SUPPORT", "success");
+                    triggerCustomRoute('support');
+                } else if (query.includes("board") || query.includes("brief") || query.includes("executive") || query.includes("ceo")) {
+                    log("Routing intent match: EXECUTIVE_REPORTING", "success");
+                    triggerCustomRoute('exec');
+                } else {
+                    log("No direct pre-configured workspace match. Compiling ad-hoc layout...", "warning");
+                    triggerCustomAdHoc(query);
+                }
+            }, 1000);
+        }
+
+        function triggerCustomRoute(key) {
+            log(`Loading layout register for "${key}" scenario...`, "info");
+            setTimeout(() => {
+                contextJson.textContent = JSON.stringify(schemas[key], null, 2);
+                renderCanvas(schemas[key]);
+                
+                isProcessing = false;
+                statusDot.className = 'status-dot';
+                statusText.textContent = 'Agent Idle';
+                appendMessage(`Assembled dynamic view matching request: "${schemas[key].title}"`, "agent");
+            }, 800);
+        }
+
+        // Handles inputs that don't match the presets - compiles a customized workspace!
+        function triggerCustomAdHoc(query) {
+            const adhocSchema = {
+                layout: "grid",
+                title: `Ad-hoc synthesis: "${query}"`,
+                context: {
+                    userRole: "General Operations",
+                    focusArea: "Custom Intent",
+                    queryString: query
+                },
+                components: [
+                    {
+                        id: "adhoc-card-1",
+                        type: "MetricCard",
+                        colSpan: 6,
+                        props: {
+                            title: "AI Synthesis Status",
+                            value: "Active",
+                            trend: `Layout composed from query`,
+                            trendDirection: "up",
+                            icon: "cpu"
+                        }
+                    },
+                    {
+                        id: "adhoc-card-2",
+                        type: "MetricCard",
+                        colSpan: 6,
+                        props: {
+                            title: "Parsed Entities",
+                            value: "1 Target",
+                            trend: `Entity parsed: custom`,
+                            trendDirection: "up",
+                            icon: "database"
+                        }
+                    },
+                    {
+                        id: "adhoc-summary",
+                        type: "ExecutiveSummary",
+                        colSpan: 12,
+                        props: {
+                            title: "Dynamic Intent Response Details",
+                            text: `You requested: **"${query}"**. The system analyzed this query and generated an ad-hoc dashboard workspace. Since this request falls outside our four pre-configured research workflows (Sales, Ops, Support, Exec), we constructed this default interface block to prevent workflow breakdown and preserve user control.`
+                        }
+                    }
+                ]
+            };
+
+            setTimeout(() => {
+                log("Constructing JSON Layout Manifest mapping ad-hoc components...", "info");
+                contextJson.textContent = JSON.stringify(adhocSchema, null, 2);
+            }, 500);
+
+            setTimeout(() => {
+                log("Dynamic layout compiled.", "success");
+                renderCanvas(adhocSchema);
+                
+                isProcessing = false;
+                statusDot.className = 'status-dot';
+                statusText.textContent = 'Agent Idle';
+                appendMessage(`Compiled layout matching: "${query}"`, "agent");
+            }, 1200);
+        }
+
+    </script>
+</body>
+</html>
